@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CampusFind | University Lost & Found</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg: #07111f;
+        --panel: #101c2f;
+        --panel-2: #14253d;
+        --text: #f5f8ff;
+        --muted: #9fb0c9;
+        --accent: #4f7cff;
+        --accent-2: #2dd4bf;
+        --danger: #ff647c;
+        --border: rgba(255,255,255,0.09);
+      }
+      * { box-sizing: border-box; }
+      body { margin:0; font-family:'Inter',sans-serif; background:linear-gradient(135deg,#07111f 0%,#0f1d31 100%); color:var(--text); min-height:100vh; }
+      a { color: inherit; text-decoration:none; }
+      .container { width:min(1200px, calc(100% - 32px)); margin:0 auto; }
+      header { position:sticky; top:0; backdrop-filter:blur(16px); background:rgba(7,17,31,0.8); border-bottom:1px solid var(--border); z-index:10; }
+      nav { display:flex; justify-content:space-between; align-items:center; padding:16px 0; gap:16px; }
+      .brand { font-weight:800; font-size:1.2rem; letter-spacing:0.04em; }
+      .nav-links { display:flex; gap:10px; flex-wrap:wrap; }
+      .btn, .pill, .card, .input, .select, .textarea { border:1px solid var(--border); background:var(--panel); color:var(--text); }
+      .btn { padding:10px 14px; border-radius:999px; cursor:pointer; font-weight:600; }
+      .btn.primary { background:linear-gradient(135deg,var(--accent), #7a95ff); }
+      .btn.secondary { background:var(--panel-2); }
+      .hero { padding:56px 0 28px; display:grid; grid-template-columns:1.2fr 0.8fr; gap:24px; align-items:center; }
+      .hero-card, .panel { background:rgba(16,28,47,0.9); border:1px solid var(--border); border-radius:24px; box-shadow:0 20px 70px rgba(0,0,0,0.25); }
+      .hero-card { padding:32px; }
+      .hero-card h1 { font-size:clamp(2rem, 5vw, 3.3rem); margin:0 0 16px; line-height:1.05; }
+      .hero-card p { color:var(--muted); font-size:1rem; line-height:1.6; }
+      .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:22px; }
+      .stat { padding:14px; background:var(--panel-2); border-radius:16px; }
+      .stat strong { display:block; font-size:1.2rem; }
+      .hero-right { display:grid; gap:16px; }
+      .panel { padding:20px; }
+      .grid { display:grid; gap:16px; }
+      .listings { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; margin-top:24px; }
+      .listing-card { padding:18px; border-radius:20px; background:var(--panel); border:1px solid var(--border); }
+      .listing-card h3 { margin: 8px 0; }
+      .listing-card p { color:var(--muted); margin:6px 0; }
+      .chip { display:inline-block; padding:6px 10px; border-radius:999px; background:rgba(77,124,255,0.16); color:#9dc8ff; font-size:0.8rem; font-weight:700; margin-right:8px; }
+      .auth-card { max-width:460px; margin:40px auto; padding:24px; border-radius:24px; background:var(--panel); border:1px solid var(--border); }
+      .input, .select, .textarea { width:100%; padding:12px 14px; border-radius:14px; margin-top:8px; }
+      .textarea { min-height:100px; resize:vertical; }
+      .form-grid { display:grid; gap:12px; }
+      .inline-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+      .hidden { display:none !important; }
+      .section { padding:28px 0 44px; }
+      .section-title { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+      .pill { padding:8px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:6px; }
+      .topbar { display:flex; justify-content:space-between; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+      @media (max-width:900px){ .hero{grid-template-columns:1fr;} .listings{grid-template-columns:1fr;} }
+      @media (max-width:700px){ .stats{grid-template-columns:1fr;} .inline-grid{grid-template-columns:1fr;} }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <nav>
+          <a class="brand" href="#">CampusFind</a>
+          <div class="nav-links">
+            <a href="#home" class="btn secondary">Home</a>
+            <a href="#browse" class="btn secondary">Browse</a>
+            <a href="#report" class="btn secondary">Report</a>
+            <a href="#admin" class="btn secondary">Admin</a>
+            <a id="authButton" href="#login" class="btn primary">Login</a>
+          </div>
+        </nav>
+      </div>
+    </header>
+
+    <main id="app" class="container"></main>
+
+    <script>
+      const state = { user: null, token: localStorage.getItem('campusfind_token') || '', listings: [] };
+      const app = document.getElementById('app');
+      const authButton = document.getElementById('authButton');
+
+      async function api(path, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+        if (state.token) headers.Authorization = `Bearer ${state.token}`;
+        const response = await fetch(path, { ...options, headers });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Request failed');
+        return data;
+      }
+
+      function render() {
+        if (!state.user) {
+          app.innerHTML = `
+            <section class="hero">
+              <div class="hero-card">
+                <div class="pill">✦ Trusted campus recovery hub</div>
+                <h1>Lost something on campus? We’ll help you find it faster.</h1>
+                <p>CampusFind is a polished lost & found platform for universities, featuring secure reports, smart matching, in-app messaging, and a professional admin experience.</p>
+                <div class="stats">
+                  <div class="stat"><strong>98%</strong><span>Item recovery rate</span></div>
+                  <div class="stat"><strong>24/7</strong><span>Smart matching</span></div>
+                  <div class="stat"><strong>4.9★</strong><span>Student trust score</span></div>
+                </div>
+              </div>
+              <div class="hero-right">
+                <div class="panel">
+                  <h3>Quick access</h3>
+                  <div class="form-grid">
+                    <button class="btn primary" onclick="showLogin()">Login</button>
+                    <button class="btn secondary" onclick="showRegister()">Create account</button>
+                  </div>
+                </div>
+                <div class="panel">
+                  <h3>Test users</h3>
+                  <p>ava@campusfind.test / Password123!</p>
+                  <p>lwazi@campusfind.test / Password123!</p>
+                  <p>mina@campusfind.test / Password123!</p>
+                </div>
+              </div>
+            </section>
+            <section class="section" id="browse">
+              <div class="section-title"><h2>Latest listings</h2><span class="pill">Live campus reports</span></div>
+              <div class="listings" id="guestListings"></div>
+            </section>
+          `;
+          renderGuestListings();
+          authButton.textContent = 'Login';
+          return;
+        }
+
+        app.innerHTML = `
+          <section class="section">
+            <div class="topbar">
+              <div>
+                <h2>Welcome back, ${state.user.name}</h2>
+                <p>Reputation: ${state.user.reputation} • ${state.user.faculty}</p>
+              </div>
+              <button class="btn primary" onclick="logout()">Logout</button>
+            </div>
+            <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
+              <div class="panel"><h3>Report a lost item</h3><p>Share details and photos to help others spot it.</p><button class="btn secondary" onclick="showReportForm('lost')">New lost report</button></div>
+              <div class="panel"><h3>Report a found item</h3><p>Upload the item you found and guide the owner back.</p><button class="btn secondary" onclick="showReportForm('found')">New found report</button></div>
+              <div class="panel"><h3>Inbox & notifications</h3><p>Secure messaging and alerts for potential matches.</p><button class="btn secondary" onclick="showMessages()">Open inbox</button><button class="btn secondary" style="margin-top:8px;" onclick="showNotifications()">View alerts</button></div>
+              <div class="panel"><h3>My reports</h3><p>Keep track of everything you submitted and spotted.</p><button class="btn secondary" onclick="showMyReports()">Open my reports</button></div>
+              ${state.user.role === 'admin' ? '<div class="panel"><h3>Admin console</h3><p>Review reports, stats, and disputes.</p><button class="btn primary" onclick="showAdmin()">Open admin</button></div>' : ''}
+            </div>
+          </section>
+          <section class="section" id="browse">
+            <div class="section-title"><h2>Campus listings</h2><span class="pill">Search, filter, and claim</span></div>
+            <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); display:grid; margin-bottom:16px;">
+              <input class="input" id="searchInput" placeholder="Search by item, color, brand, location" />
+              <select class="select" id="typeFilter"><option value="">All types</option><option value="lost">Lost</option><option value="found">Found</option></select>
+              <select class="select" id="categoryFilter"><option value="">All categories</option><option>Phones</option><option>Laptops</option><option>Bags</option><option>Keys</option><option>Student Cards</option><option>Wallets</option><option>Books</option><option>Clothing</option><option>Earbuds</option><option>Chargers</option><option>Watches</option><option>Glasses</option><option>Calculators</option><option>Water Bottles</option><option>Other</option></select>
+              <button class="btn primary" onclick="applyFilters()">Apply filters</button>
+            </div>
+            <div class="listings" id="listings"></div>
+          </section>
+        `;
+        loadListings();
+        authButton.textContent = 'Profile';
+      }
+
+      async function loadListings() {
+        try {
+          const listings = await api('/api/listings');
+          state.listings = listings;
+          const container = document.getElementById('listings');
+          if (!container) return;
+          container.innerHTML = listings.map(renderListingCard).join('');
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      async function renderGuestListings() {
+        try {
+          const listings = await api('/api/listings');
+          const container = document.getElementById('guestListings');
+          if (!container) return;
+          container.innerHTML = listings.slice(0, 4).map(renderListingCard).join('');
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      function renderListingCard(listing) {
+        return `
+          <article class="listing-card">
+            <div class="chip">${listing.type.toUpperCase()}</div>
+            <div class="chip">${listing.category}</div>
+            <h3>${listing.title}</h3>
+            <p>${listing.description}</p>
+            <p><strong>Location:</strong> ${listing.location}</p>
+            <p><strong>Date:</strong> ${listing.date}</p>
+            <p><strong>Reward:</strong> ${listing.reward || 'None'}</p>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+              <span class="pill">👁 ${listing.views}</span>
+              <button class="btn secondary" onclick="viewListing(${listing.id})">View</button>
+            </div>
+          </article>
+        `;
+      }
+
+      async function viewListing(id) {
+        try {
+          const listing = await api(`/api/listings/${id}`);
+          const matches = await api(`/api/listings/matches/${id}`);
+          app.innerHTML = `
+            <div class="section">
+              <div class="panel" style="padding:24px;">
+                <h2>${listing.title}</h2>
+                <p>${listing.description}</p>
+                <p><strong>Category:</strong> ${listing.category}</p>
+                <p><strong>Location:</strong> ${listing.location}</p>
+                <p><strong>Date:</strong> ${listing.date}</p>
+                <p><strong>Status:</strong> ${listing.status}</p>
+                <p><strong>Reward:</strong> ${listing.reward || 'None'}</p>
+                <div class="chip">${listing.type.toUpperCase()}</div>
+                <div class="chip">👁 ${listing.views}</div>
+                <div style="margin-top:16px;">
+                  <button class="btn primary" onclick="render()">Back to listings</button>
+                  <button class="btn secondary" onclick="showMessages()">Message</button>
+                </div>
+                <div style="margin-top:20px;">
+                  <h3>Potential matches</h3>
+                  ${matches.length ? matches.map((item) => `<p>• ${item.title} — ${item.location} • ${item.category}</p>`).join('') : '<p>No strong matches yet.</p>'}
+                </div>
+              </div>
+            </div>
+          `;
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+
+      async function applyFilters() {
+        const q = document.getElementById('searchInput').value;
+        const type = document.getElementById('typeFilter').value;
+        const category = document.getElementById('categoryFilter').value;
+        const params = new URLSearchParams();
+        if (q) params.set('q', q);
+        if (type) params.set('type', type);
+        if (category) params.set('category', category);
+        const data = await api(`/api/listings?${params.toString()}`);
+        document.getElementById('listings').innerHTML = data.map(renderListingCard).join('');
+      }
+
+      function showLogin() {
+        app.innerHTML = `
+          <div class="auth-card">
+            <h2>Login</h2>
+            <p>Use one of the provided test accounts to explore the platform.</p>
+            <div class="form-grid">
+              <input class="input" id="email" placeholder="Email" value="ava@campusfind.test" />
+              <input class="input" id="password" type="password" placeholder="Password" value="Password123!" />
+              <button class="btn primary" onclick="login()">Login</button>
+              <button class="btn secondary" onclick="render()">Back</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function showRegister() {
+        app.innerHTML = `
+          <div class="auth-card">
+            <h2>Create account</h2>
+            <div class="form-grid">
+              <input class="input" id="name" placeholder="Full name" />
+              <input class="input" id="email" placeholder="Email" />
+              <input class="input" id="password" type="password" placeholder="Password" />
+              <input class="input" id="faculty" placeholder="Faculty" />
+              <button class="btn primary" onclick="register()">Register</button>
+              <button class="btn secondary" onclick="render()">Back</button>
+            </div>
+          </div>
+        `;
+      }
+
+      async function login() {
+        try {
+          const email = document.getElementById('email').value;
+          const password = document.getElementById('password').value;
+          const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+          state.user = data.user;
+          state.token = data.token;
+          localStorage.setItem('campusfind_token', data.token);
+          render();
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+
+      async function register() {
+        try {
+          const name = document.getElementById('name').value;
+          const email = document.getElementById('email').value;
+          const password = document.getElementById('password').value;
+          const faculty = document.getElementById('faculty').value;
+          const data = await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password, faculty }) });
+          state.user = data.user;
+          state.token = data.token;
+          localStorage.setItem('campusfind_token', data.token);
+          render();
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+
+      function logout() {
+        state.user = null;
+        state.token = '';
+        localStorage.removeItem('campusfind_token');
+        render();
+      }
+
+      function showReportForm(type) {
+        app.innerHTML = `
+          <div class="auth-card">
+            <h2>Report ${type === 'lost' ? 'a lost item' : 'a found item'}</h2>
+            <div class="form-grid">
+              <input class="input" id="title" placeholder="Item name" />
+              <input class="input" id="category" placeholder="Category" />
+              <textarea class="textarea" id="description" placeholder="Description"></textarea>
+              <div class="inline-grid">
+                <input class="input" id="brand" placeholder="Brand" />
+                <input class="input" id="color" placeholder="Color" />
+              </div>
+              <div class="inline-grid">
+                <input class="input" id="location" placeholder="Location" />
+                <input class="input" id="faculty" placeholder="Faculty" />
+              </div>
+              <input class="input" id="date" type="date" />
+              <input class="input" id="reward" placeholder="Reward (optional)" />
+              <button class="btn primary" onclick="submitReport('${type}')">Submit report</button>
+              <button class="btn secondary" onclick="render()">Back</button>
+            </div>
+          </div>
+        `;
+      }
+
+      async function submitReport(type) {
+        try {
+          const payload = {
+            title: document.getElementById('title').value,
+            type,
+            category: document.getElementById('category').value,
+            description: document.getElementById('description').value,
+            brand: document.getElementById('brand').value,
+            color: document.getElementById('color').value,
+            location: document.getElementById('location').value,
+            faculty: document.getElementById('faculty').value,
+            date: document.getElementById('date').value,
+            reward: document.getElementById('reward').value,
+            status: type === 'lost' ? 'Lost' : 'Found'
+          };
+          await api('/api/listings', { method: 'POST', body: JSON.stringify(payload) });
+          alert('Report submitted successfully');
+          render();
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+
+      function showMessages() {
+        app.innerHTML = `
+          <div class="auth-card">
+            <h2>Secure messaging</h2>
+            <p>Message the reporter or finder directly from CampusFind.</p>
+            <div class="form-grid">
+              <input class="input" id="recipientId" placeholder="Recipient ID (1 or 2)" />
+              <textarea class="textarea" id="messageContent" placeholder="Write a message"></textarea>
+              <button class="btn primary" onclick="sendMessage()">Send message</button>
+              <button class="btn secondary" onclick="render()">Back</button>
+            </div>
+          </div>
+        `;
+      }
+
+      async function sendMessage() {
+        try {
+          const recipientId = document.getElementById('recipientId').value;
+          const content = document.getElementById('messageContent').value;
+          await api('/api/messages', { method: 'POST', body: JSON.stringify({ recipientId: Number(recipientId), content }) });
+          alert('Message sent');
+          render();
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+
+      async function showMyReports() {
+        try {
+          const myListings = await api('/api/my-listings');
+          app.innerHTML = `
+            <div class="section">
+              <h2>My reports</h2>
+              <div class="listings">
+                ${myListings.map((listing) => `
+                  <div class="listing-card">
+                    <div class="chip">${listing.type.toUpperCase()}</div>
+                    <h3>${listing.title}</h3>
+                    <p>${listing.description}</p>
+                    <p><strong>Location:</strong> ${listing.location}</p>
+                    <p><strong>Status:</strong> ${listing.status}</p>
+                    <button class="btn secondary" onclick="viewListing(${listing.id})">Details</button>
+                  </div>
+                `).join('')}
+              </div>
+              <button class="btn secondary" style="margin-top:16px;" onclick="render()">Back</button>
+            </div>
+          `;
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+
+      async function showNotifications() {
+        try {
+          const notifications = await api('/api/notifications');
+          app.innerHTML = `
+            <div class="section">
+              <h2>Notifications</h2>
+              <div class="panel" style="padding:20px;">
+                ${notifications.length ? notifications.map((item) => `<p>• ${item.message}</p>`).join('') : '<p>No alerts yet.</p>'}
+              </div>
+              <button class="btn secondary" style="margin-top:16px;" onclick="render()">Back</button>
+            </div>
+          `;
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+
+      async function showAdmin() {
+        try {
+          const stats = await api('/api/admin/stats');
+          app.innerHTML = `
+            <div class="section">
+              <h2>Admin dashboard</h2>
+              <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); margin-top:12px;">
+                <div class="panel"><h3>Total users</h3><p>${stats.totalUsers}</p></div>
+                <div class="panel"><h3>Lost items</h3><p>${stats.totalLost}</p></div>
+                <div class="panel"><h3>Found items</h3><p>${stats.totalFound}</p></div>
+                <div class="panel"><h3>Returned items</h3><p>${stats.returnedItems}</p></div>
+              </div>
+              <div class="panel" style="margin-top:16px;"><h3>Trending reports</h3>${stats.trending.map((item) => `<p>${item.title} • ${item.views} views</p>`).join('')}</div>
+              <button class="btn secondary" style="margin-top:16px;" onclick="render()">Back</button>
+            </div>
+          `;
+        } catch (error) {
+          alert(error.message);
+        }
+      }
+
+      if (state.token) {
+        api('/api/auth/me').then((data) => {
+          state.user = data.user;
+          render();
+        }).catch(() => {
+          localStorage.removeItem('campusfind_token');
+          state.token = '';
+          render();
+        });
+      } else {
+        render();
+      }
+    </script>
+  </body>
+</html>
