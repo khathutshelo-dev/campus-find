@@ -2,6 +2,12 @@
 
 CampusFind is a full-stack Lost and Found web application designed for universities to help students and staff report, search for, and recover lost belongings. The platform provides a secure and organized way to connect people who have lost items with those who have found them.
 
+<h2>Live Demo</h2>
+
+<a href="https://campus-find-o06s.onrender.com" target="_blank">
+    View Live Demo
+</a>
+
 ## Features
 
 * User registration and secure login
