@@ -5,8 +5,8 @@ const fs = require('fs');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
-const { pool, initializeDatabase, isDatabaseReady, getDbError } = require('./db');
 require('dotenv').config();
+const { pool, initializeDatabase, isDatabaseReady } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -121,6 +121,15 @@ const memoryMessages = [];
 const memoryNotifications = [];
 const memoryClaims = [];
 
+async function ensureDatabaseReady() {
+  if (isDatabaseReady()) return true;
+  try {
+    return await initializeDatabase();
+  } catch (error) {
+    return false;
+  }
+}
+
 function normalizeUser(row) {
   return {
     id: row.id,
@@ -201,9 +210,13 @@ function authMiddleware(req, res, next) {
   }
 }
 
-app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+app.get('/api/health', async (req, res) => {
+  const ready = await ensureDatabaseReady();
+  res.json({ status: 'ok', database: ready ? 'connected' : 'memory-fallback' });
+});
 
 app.post('/api/auth/register', async (req, res) => {
+  await ensureDatabaseReady();
   const { name, email, password, faculty } = req.body;
   if (!name || !email || !password) {
     return res.status(400).json({ error: 'Name, email and password are required' });
@@ -243,6 +256,7 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  await ensureDatabaseReady();
   const { email, password } = req.body;
   if (isDatabaseReady()) {
     try {
@@ -267,6 +281,7 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 app.get('/api/auth/me', authMiddleware, async (req, res) => {
+  await ensureDatabaseReady();
   if (isDatabaseReady()) {
     try {
       const result = await pool.query('SELECT * FROM users WHERE id = $1;', [req.user.id]);
@@ -283,6 +298,7 @@ app.get('/api/auth/me', authMiddleware, async (req, res) => {
 });
 
 app.get('/api/listings', async (req, res) => {
+  await ensureDatabaseReady();
   const { type, q, category, faculty, status } = req.query;
   if (isDatabaseReady()) {
     try {
@@ -316,6 +332,7 @@ app.get('/api/listings', async (req, res) => {
 });
 
 app.get('/api/my-listings', authMiddleware, async (req, res) => {
+  await ensureDatabaseReady();
   if (isDatabaseReady()) {
     try {
       const result = await pool.query('SELECT * FROM listings WHERE owner_id = $1 ORDER BY created_at DESC;', [req.user.id]);
@@ -329,6 +346,7 @@ app.get('/api/my-listings', authMiddleware, async (req, res) => {
 });
 
 app.get('/api/listings/matches/:id', async (req, res) => {
+  await ensureDatabaseReady();
   if (isDatabaseReady()) {
     try {
       const listingResult = await pool.query('SELECT * FROM listings WHERE id = $1;', [req.params.id]);
@@ -361,6 +379,7 @@ app.get('/api/listings/matches/:id', async (req, res) => {
 });
 
 app.post('/api/listings', authMiddleware, upload.array('images', 5), async (req, res) => {
+  await ensureDatabaseReady();
   const { title, type, category, description, brand, color, location, faculty, date, reward, status } = req.body;
   if (isDatabaseReady()) {
     try {
@@ -397,6 +416,7 @@ app.post('/api/listings', authMiddleware, upload.array('images', 5), async (req,
 });
 
 app.get('/api/listings/:id', async (req, res) => {
+  await ensureDatabaseReady();
   if (isDatabaseReady()) {
     try {
       const result = await pool.query('SELECT * FROM listings WHERE id = $1;', [req.params.id]);
@@ -415,6 +435,7 @@ app.get('/api/listings/:id', async (req, res) => {
 });
 
 app.post('/api/messages', authMiddleware, async (req, res) => {
+  await ensureDatabaseReady();
   const { recipientId, content } = req.body;
   if (isDatabaseReady()) {
     try {
@@ -432,6 +453,7 @@ app.post('/api/messages', authMiddleware, async (req, res) => {
 });
 
 app.get('/api/messages/:userId', authMiddleware, async (req, res) => {
+  await ensureDatabaseReady();
   if (isDatabaseReady()) {
     try {
       const result = await pool.query('SELECT * FROM messages WHERE (sender_id = $1 AND recipient_id = $2) OR (sender_id = $2 AND recipient_id = $1) ORDER BY created_at ASC;', [req.user.id, req.params.userId]);
@@ -445,6 +467,7 @@ app.get('/api/messages/:userId', authMiddleware, async (req, res) => {
 });
 
 app.get('/api/notifications', authMiddleware, async (req, res) => {
+  await ensureDatabaseReady();
   if (isDatabaseReady()) {
     try {
       const result = await pool.query('SELECT * FROM notifications WHERE user_id = $1 ORDER BY created_at DESC;', [req.user.id]);
@@ -458,6 +481,7 @@ app.get('/api/notifications', authMiddleware, async (req, res) => {
 });
 
 app.post('/api/claims', authMiddleware, async (req, res) => {
+  await ensureDatabaseReady();
   const { listingId, reason } = req.body;
   if (isDatabaseReady()) {
     try {
@@ -475,6 +499,7 @@ app.post('/api/claims', authMiddleware, async (req, res) => {
 });
 
 app.get('/api/admin/stats', authMiddleware, async (req, res) => {
+  await ensureDatabaseReady();
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
   if (isDatabaseReady()) {
     try {

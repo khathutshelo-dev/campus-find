@@ -84,6 +84,70 @@
       const app = document.getElementById('app');
       const authButton = document.getElementById('authButton');
 
+      function syncNavigationState() {
+        const links = Array.from(document.querySelectorAll('.nav-links a'));
+        links.forEach((link) => {
+          const target = link.getAttribute('href') || '';
+          link.style.opacity = target === window.location.hash || (target === '#home' && !window.location.hash) ? '1' : '0.8';
+        });
+      }
+
+      function handleRoute(hash = window.location.hash || '#home') {
+        const route = hash.startsWith('#') ? hash.slice(1) : hash;
+        if (route === 'report') {
+          if (!state.user) {
+            showLogin();
+          } else {
+            showReportForm('lost');
+          }
+          return;
+        }
+        if (route === 'admin') {
+          if (!state.user) {
+            showLogin();
+          } else if (state.user.role === 'admin') {
+            showAdmin();
+          } else {
+            alert('Admin access required');
+            render();
+          }
+          return;
+        }
+        if (route === 'messages') {
+          if (!state.user) {
+            showLogin();
+          } else {
+            showMessages();
+          }
+          return;
+        }
+        if (route === 'notifications') {
+          if (!state.user) {
+            showLogin();
+          } else {
+            showNotifications();
+          }
+          return;
+        }
+        if (route === 'my-reports') {
+          if (!state.user) {
+            showLogin();
+          } else {
+            showMyReports();
+          }
+          return;
+        }
+        if (route === 'login') {
+          showLogin();
+          return;
+        }
+        if (route === 'register') {
+          showRegister();
+          return;
+        }
+        render();
+      }
+
       async function api(path, options = {}) {
         const headers = { ...(options.headers || {}) };
         if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
@@ -95,6 +159,61 @@
       }
 
       function render() {
+        syncNavigationState();
+        const route = window.location.hash || '#home';
+        if (route === '#report') {
+          if (!state.user) {
+            showLogin();
+          } else {
+            showReportForm('lost');
+          }
+          return;
+        }
+        if (route === '#admin') {
+          if (!state.user) {
+            showLogin();
+          } else if (state.user.role === 'admin') {
+            showAdmin();
+          } else {
+            alert('Admin access required');
+            window.location.hash = '#home';
+            render();
+          }
+          return;
+        }
+        if (route === '#messages') {
+          if (!state.user) {
+            showLogin();
+          } else {
+            showMessages();
+          }
+          return;
+        }
+        if (route === '#notifications') {
+          if (!state.user) {
+            showLogin();
+          } else {
+            showNotifications();
+          }
+          return;
+        }
+        if (route === '#my-reports') {
+          if (!state.user) {
+            showLogin();
+          } else {
+            showMyReports();
+          }
+          return;
+        }
+        if (route === '#login') {
+          showLogin();
+          return;
+        }
+        if (route === '#register') {
+          showRegister();
+          return;
+        }
+
         if (!state.user) {
           app.innerHTML = `
             <section class="hero">
@@ -457,6 +576,21 @@
           alert(error.message);
         }
       }
+
+      document.querySelectorAll('.nav-links a').forEach((link) => {
+        link.addEventListener('click', (event) => {
+          const target = link.getAttribute('href') || '';
+          if (target.startsWith('#')) {
+            event.preventDefault();
+            window.location.hash = target;
+            handleRoute(target);
+          }
+        });
+      });
+
+      window.addEventListener('hashchange', () => {
+        handleRoute(window.location.hash || '#home');
+      });
 
       if (state.token) {
         api('/api/auth/me').then((data) => {

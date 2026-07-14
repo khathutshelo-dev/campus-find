@@ -18,7 +18,8 @@ test('health endpoint responds ok', async () => {
   const response = await fetch(`http://127.0.0.1:${address.port}/api/health`);
   assert.equal(response.status, 200);
   const data = await response.json();
-  assert.deepEqual(data, { status: 'ok' });
+  assert.equal(data.status, 'ok');
+  assert.ok(['connected', 'memory-fallback'].includes(data.database));
 });
 
 test('login works for a seeded test user', async () => {
